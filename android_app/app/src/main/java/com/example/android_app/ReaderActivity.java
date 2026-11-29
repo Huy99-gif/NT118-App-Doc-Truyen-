@@ -76,6 +76,7 @@ public class ReaderActivity extends AppCompatActivity {
         cancel(chapterCall);
         cancel(chaptersCall);
         cancel(bookmarkCall);
+        cancel(historyCall);
         super.onDestroy();
     }
 
@@ -106,10 +107,12 @@ public class ReaderActivity extends AppCompatActivity {
         binding.btnNextChapter.setOnClickListener(v -> navigateChapter(1));
         binding.btnChapterList.setOnClickListener(v -> showChapterList());
         binding.btnAddBookmark.setOnClickListener(v -> showCreateBookmarkDialog());
+        binding.btnComments.setOnClickListener(v -> showComments());
         binding.scrollView.setOnScrollChangeListener(
                 (androidx.core.widget.NestedScrollView view, int scrollX, int scrollY,
                  int oldScrollX, int oldScrollY) -> {
                     if (chapterId > 0) {
+                        // debounce 1.2s ngưng cuộn mới lưu vị trí đọc tránh spam api
                         handler.removeCallbacks(saveProgressTask);
                         handler.postDelayed(saveProgressTask, 1200);
                     }
@@ -135,7 +138,7 @@ public class ReaderActivity extends AppCompatActivity {
             @Override
             public void onResponse(Call<ChapterDetailResponse> call,
                                    Response<ChapterDetailResponse> response) {
-                if (isFinishing() || call.isCanceled()) return;
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
                 binding.progressBarReader.setVisibility(View.GONE);
                 if (!response.isSuccessful() || response.body() == null) {
                     Toast.makeText(ReaderActivity.this,
@@ -152,8 +155,7 @@ public class ReaderActivity extends AppCompatActivity {
                 binding.tvToolbarTitle.setText(displayStoryName() + " - Chương " + currentChapterNumber);
                 binding.tvChapterTitle.setText("Chương " + currentChapterNumber + ": "
                         + (chapterTitle == null ? "" : chapterTitle));
-                binding.tvChapterInfo.setText(chapter.updatedAt == null
-                        ? "" : "Cập nhật: " + chapter.updatedAt);
+                binding.tvChapterInfo.setText(formatUpdatedDate(chapter.updatedAt));
                 binding.btnChapterList.setText("Chương " + currentChapterNumber);
                 binding.tvChapterContent.setText(chapter.content == null ? "" : chapter.content);
                 binding.tvChapterContent.setVisibility(View.VISIBLE);
@@ -167,7 +169,7 @@ public class ReaderActivity extends AppCompatActivity {
 
             @Override
             public void onFailure(Call<ChapterDetailResponse> call, Throwable throwable) {
-                if (isFinishing() || call.isCanceled()) return;
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
                 binding.progressBarReader.setVisibility(View.GONE);
                 Toast.makeText(ReaderActivity.this,
                         R.string.error_server_unreachable, Toast.LENGTH_LONG).show();
@@ -184,7 +186,7 @@ public class ReaderActivity extends AppCompatActivity {
             @Override
             public void onResponse(Call<PageResponse<ChapterSummaryResponse>> call,
                                    Response<PageResponse<ChapterSummaryResponse>> response) {
-                if (isFinishing() || call.isCanceled() || !response.isSuccessful()
+                if (isFinishing() || isDestroyed() || call.isCanceled() || !response.isSuccessful()
                         || response.body() == null) return;
                 List<ChapterSummaryResponse> items = response.body().items;
                 chapterIds = new long[items.size()];
@@ -236,6 +238,16 @@ public class ReaderActivity extends AppCompatActivity {
                 .show();
     }
 
+    private void showComments() {
+        // đọc chapterId tại lúc bấm nên luôn là chương đang hiển thị; chặn mở 2 sheet khi bấm nhanh
+        if (chapterId <= 0
+                || getSupportFragmentManager().findFragmentByTag(CommentsBottomSheet.TAG) != null) {
+            return;
+        }
+        CommentsBottomSheet.newInstance(chapterId, currentChapterNumber)
+                .show(getSupportFragmentManager(), CommentsBottomSheet.TAG);
+    }
+
     private void showCreateBookmarkDialog() {
         if (chapterId <= 0) return;
         EditText noteInput = new EditText(this);
@@ -264,7 +276,7 @@ public class ReaderActivity extends AppCompatActivity {
         bookmarkCall.enqueue(new Callback<BookmarkResponse>() {
             @Override
             public void onResponse(Call<BookmarkResponse> call, Response<BookmarkResponse> response) {
-                if (isFinishing() || call.isCanceled()) return;
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
                 if (!response.isSuccessful() || response.body() == null) {
                     Toast.makeText(ReaderActivity.this,
                             ApiErrorParser.getMessage(response, "Không tạo được dấu trang."),
@@ -276,7 +288,7 @@ public class ReaderActivity extends AppCompatActivity {
 
             @Override
             public void onFailure(Call<BookmarkResponse> call, Throwable throwable) {
-                if (!isFinishing() && !call.isCanceled()) {
+                if (!isFinishing() && !isDestroyed() && !call.isCanceled()) {
                     Toast.makeText(ReaderActivity.this, R.string.error_server_unreachable,
                             Toast.LENGTH_LONG).show();
                 }
@@ -299,6 +311,7 @@ public class ReaderActivity extends AppCompatActivity {
             @Override
             public void onResponse(Call<ReadingHistoryResponse> call,
                                    Response<ReadingHistoryResponse> response) {
+                if (call.isCanceled() || isFinishing() || isDestroyed()) return;
                 if (!response.isSuccessful() && !call.isCanceled()) {
                     Log.w(TAG, "Lưu lịch sử đọc thất bại: HTTP " + response.code());
                 }
@@ -307,6 +320,7 @@ public class ReaderActivity extends AppCompatActivity {
 
             @Override
             public void onFailure(Call<ReadingHistoryResponse> call, Throwable throwable) {
+                if (call.isCanceled() || isFinishing() || isDestroyed()) return;
                 if (!call.isCanceled()) Log.w(TAG, "Không lưu được lịch sử đọc.", throwable);
                 finishHistorySave();
             }
@@ -356,6 +370,20 @@ public class ReaderActivity extends AppCompatActivity {
 
     private String displayStoryName() {
         return storyName == null || storyName.trim().isEmpty() ? "Đọc truyện" : storyName;
+    }
+
+    private String formatUpdatedDate(String rawDate) {
+        if (rawDate == null || rawDate.trim().isEmpty()) return "";
+        try {
+            if (rawDate.contains("T")) {
+                String datePart = rawDate.split("T")[0];
+                String[] parts = datePart.split("-");
+                if (parts.length == 3) {
+                    return "Cập nhật: " + parts[2] + "/" + parts[1] + "/" + parts[0];
+                }
+            }
+        } catch (Exception ignored) {}
+        return "Cập nhật: " + rawDate;
     }
 
     private void cancel(Call<?> call) {
