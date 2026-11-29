@@ -4,9 +4,12 @@ import com.example.android_app.model.AddLibraryRequest;
 import com.example.android_app.model.BookmarkResponse;
 import com.example.android_app.model.ChapterDetailResponse;
 import com.example.android_app.model.ChapterSummaryResponse;
+import com.example.android_app.model.CommentResponse;
 import com.example.android_app.model.CreateBookmarkRequest;
+import com.example.android_app.model.CreateCommentRequest;
 import com.example.android_app.model.LibraryItemResponse;
 import com.example.android_app.model.PageResponse;
+import com.example.android_app.model.RatingSummary;
 import com.example.android_app.model.ReadingHistoryResponse;
 import com.example.android_app.model.StoryDetailResponse;
 import com.example.android_app.model.StorySummaryResponse;
@@ -25,6 +28,13 @@ import retrofit2.http.Path;
 import retrofit2.http.Query;
 
 public interface TruyenApi extends AuthApi {
+    @GET("stories/{id}/rating")
+    Call<RatingSummary> getRating(@Header("Authorization") String auth, @Path("id") long id);
+
+    @PUT("stories/{id}/rating")
+    Call<RatingSummary> saveRating(@Header("Authorization") String auth, @Path("id") long id,
+                                   @Body java.util.Map<String, Integer> vote);
+
     @GET("stories")
     Call<PageResponse<StorySummaryResponse>> getStories(
             @Header("Authorization") String authorization,
@@ -106,4 +116,35 @@ public interface TruyenApi extends AuthApi {
     Call<Void> deleteBookmark(
             @Header("Authorization") String authorization,
             @Path("id") long bookmarkId);
+
+    @GET("chapters/{id}/comments")
+    Call<PageResponse<CommentResponse>> getComments(
+            @Header("Authorization") String authorization,
+            @Path("id") long chapterId,
+            @Query("page") int page,
+            @Query("size") int size);
+
+    @POST("chapters/{id}/comments")
+    Call<CommentResponse> createComment(
+            @Header("Authorization") String authorization,
+            @Path("id") long chapterId,
+            @Body CreateCommentRequest request);
+
+    @GET("stories/{id}/comments")
+    Call<PageResponse<CommentResponse>> getStoryComments(
+            @Header("Authorization") String authorization,
+            @Path("id") long storyId,
+            @Query("page") int page,
+            @Query("size") int size);
+
+    @POST("stories/{id}/comments")
+    Call<CommentResponse> createStoryComment(
+            @Header("Authorization") String authorization,
+            @Path("id") long storyId,
+            @Body CreateCommentRequest request);
+
+    @DELETE("comments/{id}")
+    Call<Void> deleteComment(
+            @Header("Authorization") String authorization,
+            @Path("id") long commentId);
 }
