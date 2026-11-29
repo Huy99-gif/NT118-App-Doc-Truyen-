@@ -11,5 +11,18 @@ services:
     volumes:
       - truyen_pgdata:/var/lib/postgresql/data
 
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: truyen-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: adminpassword
+    ports:
+      - "5050:80"
+    volumes:
+      - truyen_pgadmin_data:/var/lib/pgadmin
+    restart: unless-stopped
+
 volumes:
   truyen_pgdata:
+  truyen_pgadmin_data:
