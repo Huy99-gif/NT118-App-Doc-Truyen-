@@ -19,6 +19,9 @@ import com.example.android_app.model.LoginRequest;
 import com.example.android_app.model.LoginResponse;
 import com.example.android_app.network.ApiClient;
 import com.example.android_app.network.SessionManager;
+import com.example.android_app.offline.OfflineExecutors;
+import com.example.android_app.offline.db.OfflineDatabase;
+import com.example.android_app.offline.work.OfflineWork;
 import com.example.android_app.util.ApiErrorParser;
 
 import retrofit2.Call;
@@ -43,14 +46,22 @@ public class LoginActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        boolean sessionExpired = getIntent().getBooleanExtra(
+                SessionManager.EXTRA_SESSION_EXPIRED, false)
+                || AuthPreferences.isSessionExpired(this);
+        // đã có token thì vào thẳng màn chính, không bắt đăng nhập lại (đọc offline vẫn mở được app)
+        if (!sessionExpired && AuthPreferences.getToken(this) != null) {
+            startActivity(new Intent(this, MainActivity.class));
+            finish();
+            return;
+        }
+
         binding = ActivityLoginBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
         requestLocalNetworkPermissionIfNeeded();
 
-        boolean sessionExpired = getIntent().getBooleanExtra(
-                SessionManager.EXTRA_SESSION_EXPIRED, false)
-                || AuthPreferences.isSessionExpired(this);
         AuthPreferences.setSessionExpired(this, false);
         // hiện toast báo hết hạn phiên nếu interceptor đá về login
         if (sessionExpired) {
@@ -60,6 +71,22 @@ public class LoginActivity extends AppCompatActivity {
         }
 
         setupListeners();
+        showReadDownloadedIfAny();
+    }
+
+    // tài khoản gần nhất còn chương đã tải thì cho vào đọc mà không cần đăng nhập
+    private void showReadDownloadedIfAny() {
+        String owner = AuthPreferences.getOwnerKey(this);
+        if (owner == null) return;
+        OfflineExecutors.io().execute(() -> {
+            boolean hasDownloads = OfflineDatabase.get(this).dao().countChapters(owner) > 0;
+            OfflineExecutors.main(() -> {
+                if (isFinishing() || isDestroyed() || !hasDownloads) return;
+                binding.btnReadDownloaded.setVisibility(View.VISIBLE);
+                binding.btnReadDownloaded.setOnClickListener(v ->
+                        startActivity(new Intent(this, OfflineLibraryActivity.class)));
+            });
+        });
     }
 
     private void requestLocalNetworkPermissionIfNeeded() {
@@ -137,8 +164,15 @@ public class LoginActivity extends AppCompatActivity {
                 }
 
                 ApiClient.onLoginSuccess(loginResponse.getToken());
+                AuthPreferences.saveOwnerKey(LoginActivity.this, loginResponse.getEmail());
+                // gửi dấu trang / vị trí đọc tạo lúc offline của tài khoản này
+                OfflineWork.enqueueSync(getApplicationContext(),
+                        AuthPreferences.getOwnerKey(LoginActivity.this));
                 Toast.makeText(LoginActivity.this, R.string.toast_login_success, Toast.LENGTH_SHORT).show();
-                startActivity(new Intent(LoginActivity.this, MainActivity.class));
+                // xoá task để không còn màn đăng nhập / thư viện offline cũ phía sau màn chính
+                Intent main = new Intent(LoginActivity.this, MainActivity.class);
+                main.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(main);
                 finish();
             }
 

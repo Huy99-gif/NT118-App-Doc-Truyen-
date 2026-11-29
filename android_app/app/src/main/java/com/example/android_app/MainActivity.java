@@ -17,6 +17,7 @@ import com.example.android_app.databinding.ActivityMainBinding;
 import com.example.android_app.model.PageResponse;
 import com.example.android_app.model.Story;
 import com.example.android_app.model.StorySummaryResponse;
+import com.example.android_app.model.UserResponse;
 import com.example.android_app.network.ApiClient;
 import com.example.android_app.util.ApiErrorParser;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -48,6 +49,28 @@ public class MainActivity extends AppCompatActivity {
         setupStoryTabs();
         setupBottomNavigation();
         loadStories(null);
+        ensureOwnerKey();
+        binding.btnOpenDownloads.setOnClickListener(v ->
+                openLibraryTab(LibraryFragment.TAB_DOWNLOADS));
+    }
+
+    // máy đăng nhập từ trước bản có offline chưa lưu email: lấy một lần qua auth/me
+    private void ensureOwnerKey() {
+        String authorization = ApiClient.authorization(this);
+        if (authorization == null || AuthPreferences.getOwnerKey(this) != null) return;
+        ApiClient.auth().getCurrentUser(authorization).enqueue(new Callback<UserResponse>() {
+            @Override
+            public void onResponse(Call<UserResponse> call, Response<UserResponse> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    AuthPreferences.saveOwnerKey(getApplicationContext(), response.body().getEmail());
+                }
+            }
+
+            @Override
+            public void onFailure(Call<UserResponse> call, Throwable throwable) {
+                // thử lại ở lần mở app sau
+            }
+        });
     }
 
     @Override
@@ -233,6 +256,7 @@ public class MainActivity extends AppCompatActivity {
         }
         binding.progressBar.setVisibility(View.VISIBLE);
         binding.tvEmpty.setVisibility(View.GONE);
+        binding.btnOpenDownloads.setVisibility(View.GONE);
         storiesCall = query == null
                 ? ApiClient.api().getStories(authorization, selectedType, selectedCategoryId, 0, 50)
                 : ApiClient.api().searchStories(authorization, query, null, null, 0, 50);
@@ -265,7 +289,13 @@ public class MainActivity extends AppCompatActivity {
             public void onFailure(Call<PageResponse<StorySummaryResponse>> call, Throwable throwable) {
                 if (isFinishing() || isDestroyed() || call.isCanceled()) return;
                 binding.progressBar.setVisibility(View.GONE);
-                binding.tvEmpty.setText(R.string.error_server_unreachable);
+                if (throwable instanceof java.io.IOException) {
+                    // mất mạng: chỉ đường sang truyện đã tải
+                    binding.tvEmpty.setText(R.string.offline_no_network);
+                    binding.btnOpenDownloads.setVisibility(View.VISIBLE);
+                } else {
+                    binding.tvEmpty.setText(R.string.error_server_unreachable);
+                }
                 binding.tvEmpty.setVisibility(View.VISIBLE);
             }
         });
