@@ -54,8 +54,8 @@
 ## Công Nghệ Sử Dụng (Dự kiến)
 
 - **Frontend / Mobile App:** React Native / Flutter / Android Native (Java/Kotlin)
-- **Backend:** Node.js / Firebase / Laravel / ASP.NET
-- **Database:** MongoDB / PostgreSQL / Firebase Firestore / SQLite (Offline Cache)
+- **Backend:** Spring boots
+- **Database:** PostgreSQL(Offline Cache)
 
 ## Chạy backend
 
