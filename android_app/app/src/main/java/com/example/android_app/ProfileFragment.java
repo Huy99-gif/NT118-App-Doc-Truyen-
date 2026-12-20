@@ -109,6 +109,17 @@ public class ProfileFragment extends Fragment {
     }
 
     private void setupListeners() {
+        // Truyện tôi đã đăng
+        binding.btnMyStories.setOnClickListener(v -> {
+            String token = AuthPreferences.getToken(requireContext());
+            if (token == null || token.trim().isEmpty()) {
+                Toast.makeText(requireContext(), "Vui lòng đăng nhập để xem truyện đã đăng.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Intent intent = new Intent(requireContext(), MyStoriesActivity.class);
+            startActivity(intent);
+        });
+
         // Chỉnh sửa thông tin
         binding.btnEditProfile.setOnClickListener(v -> {
             String token = AuthPreferences.getToken(requireContext());

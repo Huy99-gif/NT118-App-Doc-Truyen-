@@ -15,12 +15,13 @@
 
         <ImageButton
             android:id="@+id/btnBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/btn_back"
-            android:padding="8dp"
+            android:padding="10dp"
             android:src="@drawable/ic_arrow_back"
+            app:tint="@color/text_primary"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
@@ -92,16 +93,48 @@
                 android:textSize="15sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardCoverPreview"
+            android:layout_width="90dp"
+            android:layout_height="120dp"
+            android:layout_marginTop="14dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/surface"
+            app:cardCornerRadius="8dp"
+            app:cardElevation="2dp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tilAuthor">
+
+            <ImageView
+                android:id="@+id/ivCoverPreview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Ảnh bìa"
+                android:scaleType="centerCrop" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSelectImage"
+            style="@style/Widget.TruyenApp.Button.Outlined"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Chọn ảnh bìa từ thiết bị"
+            app:icon="@drawable/ic_edit_profile"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/cardCoverPreview" />
+
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilCoverUrl"
             style="@style/Widget.TruyenApp.TextInputLayout"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:hint="URL Ảnh bìa (tùy chọn)"
+            android:layout_marginTop="10dp"
+            android:hint="Hoặc nhập URL Ảnh bìa trực tiếp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tilAuthor">
+            app:layout_constraintTop_toBottomOf="@id/btnSelectImage">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etCoverUrl"

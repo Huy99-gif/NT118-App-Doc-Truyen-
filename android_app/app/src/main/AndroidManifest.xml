@@ -49,6 +49,16 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".MyStoriesActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".AddChapterActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".StoryDetailActivity"
             android:exported="false" />
 

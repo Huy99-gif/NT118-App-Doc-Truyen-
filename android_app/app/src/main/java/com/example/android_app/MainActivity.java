@@ -303,18 +303,16 @@ public class MainActivity extends AppCompatActivity {
     private void populateFilterChips(BottomSheetCategoryFilterBinding sheetBinding, BottomSheetDialog dialog) {
         sheetBinding.cgCategoryChips.removeAllViews();
 
-        Chip allChip = new Chip(this, null, com.google.android.material.R.style.Widget_Material3_Chip_Filter);
+        Chip allChip = (Chip) getLayoutInflater().inflate(R.layout.item_chip_filter, sheetBinding.cgCategoryChips, false);
         allChip.setId(R.id.chipAllCategories);
         allChip.setText("Tất cả thể loại");
-        allChip.setCheckable(true);
         allChip.setTag(null);
         sheetBinding.cgCategoryChips.addView(allChip);
 
         boolean foundSelected = false;
         for (CategoryResponse cat : categoriesCache) {
-            Chip chip = new Chip(this, null, com.google.android.material.R.style.Widget_Material3_Chip_Filter);
+            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.item_chip_filter, sheetBinding.cgCategoryChips, false);
             chip.setText(cat.getName());
-            chip.setCheckable(true);
             chip.setTag(cat.getId());
             sheetBinding.cgCategoryChips.addView(chip);
 
