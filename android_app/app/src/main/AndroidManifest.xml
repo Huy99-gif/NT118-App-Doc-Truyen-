@@ -44,6 +44,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".AddStoryActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".StoryDetailActivity"
             android:exported="false" />
 

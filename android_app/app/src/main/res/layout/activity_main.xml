@@ -102,6 +102,25 @@
             app:tabSelectedTextColor="@color/primary"
             app:tabTextColor="@color/text_secondary" />
 
+        <!-- Chip thể loại đang chọn -->
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chipSelectedCategory"
+            style="@style/Widget.Material3.Chip.Input"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/primary"
+            android:visibility="gone"
+            app:chipIcon="@drawable/ic_categories"
+            app:chipIconTint="@color/primary"
+            app:closeIconEnabled="true"
+            app:closeIconTint="@color/primary"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tabLayout"
+            tools:text="Thể loại: Tiên Hiệp"
+            tools:visibility="visible" />
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerView"
             android:layout_width="match_parent"
@@ -111,7 +130,7 @@
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tabLayout"
+            app:layout_constraintTop_toBottomOf="@id/chipSelectedCategory"
             tools:listitem="@layout/item_story" />
 
         <ProgressBar
@@ -153,6 +172,19 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/tvEmpty" />
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/fabAddStory"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="16dp"
+            android:contentDescription="Thêm truyện mới"
+            android:src="@drawable/ic_add"
+            app:backgroundTint="@color/primary"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:tint="@color/bg_app" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

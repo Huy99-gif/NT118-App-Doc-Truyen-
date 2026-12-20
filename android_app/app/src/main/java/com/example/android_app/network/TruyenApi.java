@@ -2,11 +2,13 @@ package com.example.android_app.network;
 
 import com.example.android_app.model.AddLibraryRequest;
 import com.example.android_app.model.BookmarkResponse;
+import com.example.android_app.model.CategoryResponse;
 import com.example.android_app.model.ChapterDetailResponse;
 import com.example.android_app.model.ChapterSummaryResponse;
 import com.example.android_app.model.CommentResponse;
 import com.example.android_app.model.CreateBookmarkRequest;
 import com.example.android_app.model.CreateCommentRequest;
+import com.example.android_app.model.CreateStoryRequest;
 import com.example.android_app.model.LibraryItemResponse;
 import com.example.android_app.model.PageResponse;
 import com.example.android_app.model.RatingSummary;
@@ -28,6 +30,15 @@ import retrofit2.http.Path;
 import retrofit2.http.Query;
 
 public interface TruyenApi extends AuthApi {
+    @GET("categories")
+    Call<List<CategoryResponse>> getCategories(
+            @Header("Authorization") String authorization);
+
+    @POST("stories")
+    Call<StoryDetailResponse> createStory(
+            @Header("Authorization") String authorization,
+            @Body CreateStoryRequest request);
+
     @GET("stories/{id}/rating")
     Call<RatingSummary> getRating(@Header("Authorization") String auth, @Path("id") long id);
 

@@ -2,27 +2,31 @@ package com.example.android_app;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
-import android.widget.EditText;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.GridLayoutManager;
 
 import com.example.android_app.adapter.StoryAdapter;
 import com.example.android_app.databinding.ActivityMainBinding;
+import com.example.android_app.databinding.BottomSheetCategoryFilterBinding;
+import com.example.android_app.model.CategoryResponse;
 import com.example.android_app.model.PageResponse;
 import com.example.android_app.model.Story;
 import com.example.android_app.model.StorySummaryResponse;
 import com.example.android_app.model.UserResponse;
 import com.example.android_app.network.ApiClient;
 import com.example.android_app.util.ApiErrorParser;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.chip.Chip;
 import com.google.android.material.tabs.TabLayout;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import retrofit2.Call;
@@ -36,6 +40,9 @@ public class MainActivity extends AppCompatActivity {
     private Call<PageResponse<StorySummaryResponse>> storiesCall;
     private String selectedType = "latest";
     private String selectedCategoryId;
+    private String selectedCategoryName;
+    private final List<CategoryResponse> categoriesCache = new ArrayList<>();
+    private ActivityResultLauncher<Intent> addStoryLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,18 +50,33 @@ public class MainActivity extends AppCompatActivity {
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
+        addStoryLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK) {
+                        reloadCurrentStories();
+                    }
+                }
+        );
+
         setupToolbar();
         setupRecyclerView();
         setupSearch();
         setupStoryTabs();
         setupBottomNavigation();
+        setupCategoryChip();
+
+        binding.fabAddStory.setOnClickListener(v -> {
+            Intent intent = new Intent(MainActivity.this, AddStoryActivity.class);
+            addStoryLauncher.launch(intent);
+        });
+
         loadStories(null);
         ensureOwnerKey();
         binding.btnOpenDownloads.setOnClickListener(v ->
                 openLibraryTab(LibraryFragment.TAB_DOWNLOADS));
     }
 
-    // máy đăng nhập từ trước bản có offline chưa lưu email: lấy một lần qua auth/me
     private void ensureOwnerKey() {
         String authorization = ApiClient.authorization(this);
         if (authorization == null || AuthPreferences.getOwnerKey(this) != null) return;
@@ -68,7 +90,6 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onFailure(Call<UserResponse> call, Throwable throwable) {
-                // thử lại ở lần mở app sau
             }
         });
     }
@@ -88,7 +109,6 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupRecyclerView() {
         adapter = new StoryAdapter(story -> {
-            // Mở màn hình chi tiết truyện với dữ liệu được truyền qua Intent
             Intent intent = new Intent(MainActivity.this, StoryDetailActivity.class);
             intent.putExtra("story_id", story.getId());
             intent.putExtra("story_name", story.getName());
@@ -113,14 +133,12 @@ public class MainActivity extends AppCompatActivity {
             return false;
         });
 
-        // Bấm vào kính lúp để tìm kiếm
         binding.ivSearchIcon.setOnClickListener(v -> {
             String query = binding.etSearch.getText() == null
                     ? "" : binding.etSearch.getText().toString().trim();
             loadStories(query.isEmpty() ? null : query);
         });
 
-        // Tự động nạp lại danh sách mặc định khi ô tìm kiếm bị xóa rỗng
         binding.etSearch.addTextChangedListener(new android.text.TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -172,12 +190,26 @@ public class MainActivity extends AppCompatActivity {
                 showFragment(new ProfileFragment());
                 return true;
             } else if (id == R.id.nav_categories) {
+                showHomeContent();
                 showCategoryFilter();
                 return true;
             }
             return true;
         });
         binding.bottomNavigation.setSelectedItemId(R.id.nav_home);
+    }
+
+    private void setupCategoryChip() {
+        binding.chipSelectedCategory.setOnCloseIconClickListener(v -> {
+            clearCategoryFilter();
+        });
+    }
+
+    private void clearCategoryFilter() {
+        selectedCategoryId = null;
+        selectedCategoryName = null;
+        binding.chipSelectedCategory.setVisibility(View.GONE);
+        reloadCurrentStories();
     }
 
     private void showHomeContent() {
@@ -209,26 +241,92 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showCategoryFilter() {
-        EditText categoryInput = new EditText(this);
-        categoryInput.setInputType(InputType.TYPE_CLASS_NUMBER);
-        categoryInput.setSingleLine(true);
-        categoryInput.setHint("ID thể loại");
-        if (selectedCategoryId != null) categoryInput.setText(selectedCategoryId);
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Lọc theo thể loại")
-                .setMessage("Nhập ID thể loại từ dữ liệu backend.")
-                .setView(categoryInput)
-                .setNegativeButton("Hủy", null)
-                .setNeutralButton("Xóa lọc", (dialog, which) -> {
-                    selectedCategoryId = null;
-                    reloadCurrentStories();
-                })
-                .setPositiveButton("Áp dụng", (dialog, which) -> {
-                    String category = categoryInput.getText().toString().trim();
-                    selectedCategoryId = category.isEmpty() ? null : category;
-                    reloadCurrentStories();
-                })
-                .show();
+        String auth = ApiClient.authorization(this);
+
+        BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.ThemeOverlay_TruyenApp_CommentsSheet);
+        BottomSheetCategoryFilterBinding sheetBinding = BottomSheetCategoryFilterBinding.inflate(getLayoutInflater());
+        dialog.setContentView(sheetBinding.getRoot());
+
+        sheetBinding.pbCategories.setVisibility(View.VISIBLE);
+
+        ApiClient.api().getCategories(auth != null ? auth : "").enqueue(new Callback<List<CategoryResponse>>() {
+            @Override
+            public void onResponse(Call<List<CategoryResponse>> call, Response<List<CategoryResponse>> response) {
+                if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
+                sheetBinding.pbCategories.setVisibility(View.GONE);
+                if (response.isSuccessful() && response.body() != null) {
+                    categoriesCache.clear();
+                    categoriesCache.addAll(response.body());
+                    populateFilterChips(sheetBinding, dialog);
+                } else {
+                    Toast.makeText(MainActivity.this,
+                            ApiErrorParser.getMessage(response, "Không thể tải thể loại"),
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<List<CategoryResponse>> call, Throwable t) {
+                if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
+                sheetBinding.pbCategories.setVisibility(View.GONE);
+                Toast.makeText(MainActivity.this, "Lỗi kết nối máy chủ", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        sheetBinding.btnClearFilter.setOnClickListener(v -> {
+            dialog.dismiss();
+            clearCategoryFilter();
+        });
+
+        sheetBinding.btnApplyFilter.setOnClickListener(v -> {
+            int checkedId = sheetBinding.cgCategoryChips.getCheckedChipId();
+            if (checkedId == R.id.chipAllCategories || checkedId == View.NO_ID) {
+                selectedCategoryId = null;
+                selectedCategoryName = null;
+                binding.chipSelectedCategory.setVisibility(View.GONE);
+            } else {
+                Chip checkedChip = sheetBinding.cgCategoryChips.findViewById(checkedId);
+                if (checkedChip != null && checkedChip.getTag() instanceof Long) {
+                    selectedCategoryId = String.valueOf(checkedChip.getTag());
+                    selectedCategoryName = checkedChip.getText().toString();
+                    binding.chipSelectedCategory.setText("Thể loại: " + selectedCategoryName);
+                    binding.chipSelectedCategory.setVisibility(View.VISIBLE);
+                }
+            }
+            dialog.dismiss();
+            reloadCurrentStories();
+        });
+
+        dialog.show();
+    }
+
+    private void populateFilterChips(BottomSheetCategoryFilterBinding sheetBinding, BottomSheetDialog dialog) {
+        sheetBinding.cgCategoryChips.removeAllViews();
+
+        Chip allChip = new Chip(this, null, com.google.android.material.R.style.Widget_Material3_Chip_Filter);
+        allChip.setId(R.id.chipAllCategories);
+        allChip.setText("Tất cả thể loại");
+        allChip.setCheckable(true);
+        allChip.setTag(null);
+        sheetBinding.cgCategoryChips.addView(allChip);
+
+        boolean foundSelected = false;
+        for (CategoryResponse cat : categoriesCache) {
+            Chip chip = new Chip(this, null, com.google.android.material.R.style.Widget_Material3_Chip_Filter);
+            chip.setText(cat.getName());
+            chip.setCheckable(true);
+            chip.setTag(cat.getId());
+            sheetBinding.cgCategoryChips.addView(chip);
+
+            if (selectedCategoryId != null && selectedCategoryId.equals(String.valueOf(cat.getId()))) {
+                chip.setChecked(true);
+                foundSelected = true;
+            }
+        }
+
+        if (!foundSelected) {
+            allChip.setChecked(true);
+        }
     }
 
     private void reloadCurrentStories() {
@@ -290,7 +388,6 @@ public class MainActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed() || call.isCanceled()) return;
                 binding.progressBar.setVisibility(View.GONE);
                 if (throwable instanceof java.io.IOException) {
-                    // mất mạng: chỉ đường sang truyện đã tải
                     binding.tvEmpty.setText(R.string.offline_no_network);
                     binding.btnOpenDownloads.setVisibility(View.VISIBLE);
                 } else {
