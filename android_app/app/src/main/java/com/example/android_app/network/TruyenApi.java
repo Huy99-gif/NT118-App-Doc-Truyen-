@@ -2,11 +2,14 @@ package com.example.android_app.network;
 
 import com.example.android_app.model.AddLibraryRequest;
 import com.example.android_app.model.BookmarkResponse;
+import com.example.android_app.model.CategoryResponse;
 import com.example.android_app.model.ChapterDetailResponse;
 import com.example.android_app.model.ChapterSummaryResponse;
 import com.example.android_app.model.CommentResponse;
 import com.example.android_app.model.CreateBookmarkRequest;
+import com.example.android_app.model.CreateChapterRequest;
 import com.example.android_app.model.CreateCommentRequest;
+import com.example.android_app.model.CreateStoryRequest;
 import com.example.android_app.model.LibraryItemResponse;
 import com.example.android_app.model.PageResponse;
 import com.example.android_app.model.RatingSummary;
@@ -14,20 +17,45 @@ import com.example.android_app.model.ReadingHistoryResponse;
 import com.example.android_app.model.StoryDetailResponse;
 import com.example.android_app.model.StorySummaryResponse;
 import com.example.android_app.model.UpdateReadingHistoryRequest;
+import com.example.android_app.model.UploadResponse;
 
 import java.util.List;
 
+import okhttp3.MultipartBody;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.Header;
+import retrofit2.http.Multipart;
 import retrofit2.http.POST;
 import retrofit2.http.PUT;
+import retrofit2.http.Part;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
 
 public interface TruyenApi extends AuthApi {
+    @Multipart
+    @POST("upload")
+    Call<UploadResponse> uploadImage(
+            @Header("Authorization") String authorization,
+            @Part MultipartBody.Part file);
+
+    @POST("stories/{id}/chapters")
+    Call<ChapterDetailResponse> createChapter(
+            @Header("Authorization") String authorization,
+            @Path("id") long storyId,
+            @Body CreateChapterRequest request);
+
+    @GET("categories")
+    Call<List<CategoryResponse>> getCategories(
+            @Header("Authorization") String authorization);
+
+    @POST("stories")
+    Call<StoryDetailResponse> createStory(
+            @Header("Authorization") String authorization,
+            @Body CreateStoryRequest request);
+
     @GET("stories/{id}/rating")
     Call<RatingSummary> getRating(@Header("Authorization") String auth, @Path("id") long id);
 
